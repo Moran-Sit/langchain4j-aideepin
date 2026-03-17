@@ -5,7 +5,7 @@ import com.moyz.adi.common.dto.KbItemEmbeddingDto;
 import com.moyz.adi.common.dto.RefEmbeddingDto;
 import com.moyz.adi.common.entity.ConversationMessageRefEmbedding;
 import com.moyz.adi.common.mapper.ConversationMessageRefEmbeddingMapper;
-import com.moyz.adi.common.service.embedding.pgvector.ConvMemoryEmbeddingService;
+import com.moyz.adi.common.service.embedding.IKnowledgeEmbeddingService;
 import com.moyz.adi.common.util.EmbeddingUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +20,7 @@ import java.util.List;
 public class ConversationMessageRefEmbeddingService extends ServiceImpl<ConversationMessageRefEmbeddingMapper, ConversationMessageRefEmbedding> {
 
     @Resource
-    private ConvMemoryEmbeddingService convMemoryEmbeddingService;
+    private IKnowledgeEmbeddingService knowledgeEmbeddingService;
 
     public List<RefEmbeddingDto> listRefEmbeddings(String msgUuid) {
         List<ConversationMessageRefEmbedding> recordReferences = this.getBaseMapper().listByMsgUuid(msgUuid);
@@ -31,7 +31,7 @@ public class ConversationMessageRefEmbeddingService extends ServiceImpl<Conversa
         if (CollectionUtils.isEmpty(embeddingIds)) {
             return Collections.emptyList();
         }
-        List<KbItemEmbeddingDto> embeddings = convMemoryEmbeddingService.listByEmbeddingIds(embeddingIds);
+        List<KbItemEmbeddingDto> embeddings = knowledgeEmbeddingService.listByEmbeddingIds(embeddingIds);
         return EmbeddingUtil.itemToRefEmbeddingDto(embeddings);
     }
 
