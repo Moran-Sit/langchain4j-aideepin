@@ -1,6 +1,7 @@
 package com.moyz.adi.common.workflow;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.collect.Lists;
 import com.moyz.adi.common.dto.workflow.WfRuntimeNodeDto;
 import com.moyz.adi.common.dto.workflow.WfRuntimeResp;
 import com.moyz.adi.common.entity.*;
@@ -20,6 +21,7 @@ import org.bsc.async.AsyncGenerator;
 import org.bsc.langgraph4j.*;
 import org.bsc.langgraph4j.checkpoint.MemorySaver;
 import org.bsc.langgraph4j.langchain4j.generators.StreamingChatGenerator;
+import org.bsc.langgraph4j.langchain4j.tool.ToolNode;
 import org.bsc.langgraph4j.serializer.std.ObjectStreamStateSerializer;
 import org.bsc.langgraph4j.state.AgentState;
 import org.bsc.langgraph4j.state.StateSnapshot;
@@ -102,6 +104,8 @@ public class WorkflowEngine {
             //构建整棵树
             buildCompileNode(rootCompileNode, startNode);
 
+//            ToolNode toolNode = new ToolNode(tools);
+
             //主状态图
             StateGraph<WfNodeState> mainStateGraph = new StateGraph<>(stateSerializer);
             this.wfState.addEdge(START, startNode.getUuid());
@@ -124,7 +128,7 @@ public class WorkflowEngine {
 
     private void exe(RunnableConfig invokeConfig, boolean resume) {
         //不使用langgraph4j state的update相关方法，无需传入input
-        AsyncGenerator<NodeOutput<WfNodeState>> outputs = app.stream(resume ? null : Map.of(), invokeConfig);
+        AsyncGenerator<NodeOutput<WfNodeState>> outputs = app.stream(resume ? null : Map.of(), invokeConfig); //outputs即AsyncGenerator.WithEmbed
         streamingResult(wfState, outputs, sseEmitter);
 
         StateSnapshot<WfNodeState> stateSnapshot = app.getState(invokeConfig);
@@ -226,7 +230,10 @@ public class WorkflowEngine {
      * @param sseEmitter sse emitter
      */
     private void streamingResult(WfState wfState, AsyncGenerator<NodeOutput<WfNodeState>> outputs, SseEmitter sseEmitter) {
+        log.info("===============streamingResult==================");
+        int index = 0;
         for (NodeOutput<WfNodeState> out : outputs) {
+            index += 1;
             if (out instanceof StreamingOutput<WfNodeState> streamingOutput) {
                 String node = streamingOutput.node();
                 String chunk = streamingOutput.chunk();
@@ -247,6 +254,7 @@ public class WorkflowEngine {
                 }
             }
         }
+        log.info("===================遍历次数：{}",index);
     }
 
     /**

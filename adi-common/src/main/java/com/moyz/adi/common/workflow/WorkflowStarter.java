@@ -5,6 +5,7 @@ import com.moyz.adi.common.entity.*;
 import com.moyz.adi.common.exception.BaseException;
 import com.moyz.adi.common.helper.SSEEmitterHelper;
 import com.moyz.adi.common.service.*;
+import com.moyz.adi.common.util.SseEmitterUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -48,7 +49,7 @@ public class WorkflowStarter {
 
 
     public SseEmitter streaming(User user, String workflowUuid, List<ObjectNode> userInputs) {
-        SseEmitter sseEmitter = new SseEmitter(SSE_TIMEOUT);
+        SseEmitter sseEmitter = SseEmitterUtil.connect(user.getUuid());
         if (!sseEmitterHelper.checkOrComplete(user, sseEmitter)) {
             return sseEmitter;
         }

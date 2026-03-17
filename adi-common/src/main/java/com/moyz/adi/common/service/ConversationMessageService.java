@@ -290,7 +290,7 @@ public class ConversationMessageService extends ServiceImpl<ConversationMessageM
     private List<RetrieverWrapper> retrieve(Long convId, List<KbInfoResp> filteredKb, AbstractLLMService llmService, AskReq askReq) {
         ChatModel chatModel = llmService.buildChatLLM(
                 ChatModelBuilderProperties.builder()
-                        .temperature(LLM_TEMPERATURE_DEFAULT)
+                        .temperature(CollectionUtils.isEmpty(filteredKb) ? LLM_TEMPERATURE_DEFAULT : filteredKb.get(0).getQueryLlmTemperature()) //知识检索的温度可以根据知识库queryLlmTemperature
                         .build());
         //Create memory retriever
         RetrieverCreateParam memoryRetrieveParam = RetrieverCreateParam.builder()
@@ -540,7 +540,7 @@ public class ConversationMessageService extends ServiceImpl<ConversationMessageM
         ConversationMessageRefGraph refGraph = new ConversationMessageRefGraph();
         refGraph.setMessageId(messageId);
         refGraph.setUserId(user.getId());
-        refGraph.setGraphFromLlm(entities);
+        refGraph.setEntitiesFromQuestion(entities);
         refGraph.setGraphFromStore(JsonUtil.toJson(graphFromStore));
         conversationMessageRefGraphService.save(refGraph);
     }
@@ -562,19 +562,20 @@ public class ConversationMessageService extends ServiceImpl<ConversationMessageM
         }
         builder.userMessage(prompt);
         builder.imageUrls(askReq.getImageUrls());
-
-        List<McpClient> mcpClients = new ArrayList<>();
         if (StringUtils.isNotBlank(conversation.getMcpIds())) {
             List<Long> mcpIds = stringToList(conversation.getMcpIds(), ",", Long::parseLong);
-            mcpClients = userMcpService.createMcpClients(conversation.getUserId(), mcpIds);
+            try{
+                List<McpClient> mcpClients = userMcpService.createMcpClients(conversation.getUserId(), mcpIds);
+                builder.mcpClients(mcpClients);
+            } catch (Exception e) {
+                // 若创建McpClient异常则跳过，不影响LLM调用
+                log.warn("create mcp clients error", e);
+            }
         }
-        builder.mcpClients(mcpClients);
-
         //Enable thinking
         AiModel aiModel = LLMContext.getServiceOrDefault(askReq.getModelPlatform(), askReq.getModelName()).getAiModel();
         Boolean returnThinking = checkIfReturnThinking(aiModel, conversation);
         builder.returnThinking(returnThinking);
-
         return builder.build();
     }
 

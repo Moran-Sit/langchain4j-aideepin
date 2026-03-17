@@ -11,10 +11,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.lang3.tuple.Triple;
-import org.neo4j.cypherdsl.core.Condition;
-import org.neo4j.cypherdsl.core.Cypher;
-import org.neo4j.cypherdsl.core.Expression;
-import org.neo4j.cypherdsl.core.Statement;
+import org.neo4j.cypherdsl.core.*;
 import org.neo4j.cypherdsl.core.renderer.Renderer;
 import org.neo4j.driver.Record;
 import org.neo4j.driver.*;
@@ -196,9 +193,17 @@ public class Neo4jGraphStore implements GraphStore {
                 node = node(this.graphName).named("v");
             }
             AdiNeo4jFilterMapper neo4jFilterMapper = new AdiNeo4jFilterMapper(node);
-            Condition condition = node.property("name")
-                    .in(Cypher.literalOf(search.getNames()))
-                    .and(neo4jFilterMapper.getCondition(search.getMetadataFilter()));
+
+            Condition condition = neo4jFilterMapper.getCondition(search.getMetadataFilter());
+
+            if (search.getNames() != null && !search.getNames().isEmpty()) {
+                condition = node.property("name")
+                        .in(Cypher.literalOf(search.getNames()))
+                        .and(condition);
+            }
+//            Condition condition = node.property("name")
+//                    .in(Cypher.literalOf(search.getNames()))
+//                    .and(neo4jFilterMapper.getCondition(search.getMetadataFilter()));
             Statement statement = match(node)
                     .where(condition)
                     .with(node)
@@ -375,23 +380,26 @@ public class Neo4jGraphStore implements GraphStore {
             Condition targetCondition = targetNode.property("name")
                     .in(Cypher.literalOf(edgeEditInfo.getTargetFilter().getNames()))
                     .and(targetFilerMapper.getCondition(edgeEditInfo.getTargetFilter().getMetadataFilter()));
-            List<Condition> updateConditions = new ArrayList<>();
-            if (null != newData.getMetadata()) {
-                for (Map.Entry<String, Object> entry : newData.getMetadata().entrySet()) {
-                    updateConditions.add(edge.property(entry.getKey()).eq(Cypher.literalOf(entry.getValue())));
-                }
-            }
-            Statement statement = match(sourceNode, targetNode, edge)
+
+            StatementBuilder.BuildableMatchAndUpdate matchAndUpdateBuilder = match(sourceNode, targetNode, edge)
                     .with(sourceNode, targetNode, edge)
                     .where(sourceCondition.and(targetCondition))
-                    .set(edge.property("weight"), edge.property("text_segment_id"), edge.property("description"))
-                    .set(updateConditions)
+                    .set(edge.property("weight"), Cypher.parameter("weight"), edge.property("text_segment_id"), Cypher.parameter("text_segment_id"), edge.property("description"), Cypher.parameter("description"));
+            if (null != newData.getMetadata()) {
+                for (Map.Entry<String, Object> entry : newData.getMetadata().entrySet()) {
+                    matchAndUpdateBuilder = matchAndUpdateBuilder.set(
+                            edge.property(entry.getKey()),
+                            Cypher.literalOf(entry.getValue())
+                    );
+                }
+            }
+            Statement statement = matchAndUpdateBuilder
                     .returning(sourceNode, targetNode, edge)
                     .build();
             String cypherQuery = Renderer.getDefaultRenderer().render(statement);
             log.info("updateEdge prepareSql:{}", cypherQuery);
             Map<String, Object> params = new HashMap<>();
-            params.put("weight", newData.getTextSegmentId());
+            params.put("weight", newData.getWeight());
             params.put("text_segment_id", newData.getTextSegmentId());
             params.put("description", newData.getDescription());
             List<Record> records = session.executeWrite(tx -> tx.run(cypherQuery, params).list());
@@ -504,13 +512,14 @@ public class Neo4jGraphStore implements GraphStore {
     }
 
     public GraphVertex agTypeToVertex(Node node) {
-        String label = node.get("label").toString();
+//        String label = node.get("label").toString();
+        List<String> labels = (List<String>)node.labels();
         Map<String, Object> metadata = new HashMap<>();
         for (String key : node.keys()) {
             if (!GRAPH_STORE_MAIN_FIELDS.contains(key)) {
                 Value value = node.get(key);
                 if (value instanceof StringValue stringValue) {
-                    metadata.put(key, stringValue.toString());
+                    metadata.put(key, stringValue.asString());
                 } else if (value instanceof FloatValue floatValue) {
                     metadata.put(key, floatValue.asFloat());
                 } else if (value instanceof BooleanValue booleanValue) {
@@ -522,7 +531,7 @@ public class Neo4jGraphStore implements GraphStore {
         }
         return GraphVertex.builder()
                 .id(node.elementId())
-                .label(label)
+                .label(labels.get(labels.size() - 1))
                 .name(node.get("name").asString())
                 .description(node.get("description").asString())
                 .textSegmentId(node.get("text_segment_id").asString())
@@ -539,7 +548,7 @@ public class Neo4jGraphStore implements GraphStore {
             if (!GRAPH_STORE_MAIN_FIELDS.contains(key)) {
                 Value value = relationship.get(key);
                 if (value instanceof StringValue stringValue) {
-                    metadata.put(key, stringValue.toString());
+                    metadata.put(key, stringValue.asString());
                 } else if (value instanceof FloatValue floatValue) {
                     metadata.put(key, floatValue.asFloat());
                 } else if (value instanceof BooleanValue booleanValue) {

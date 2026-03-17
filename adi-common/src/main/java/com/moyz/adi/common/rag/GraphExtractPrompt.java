@@ -2,9 +2,6 @@ package com.moyz.adi.common.rag;
 
 import com.moyz.adi.common.cosntant.AdiConstant;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
-
 /**
  * Copy https://github.com/microsoft/graphrag/blob/main/graphrag/prompts/index/extract_graph.py
  */
@@ -137,14 +134,14 @@ public class GraphExtractPrompt {
     public static final String GRAPH_EXTRACTION_PROMPT_CN = """
             -目标-
             给定一个可能与此活动相关的文本文档以及实体类型列表，从文本中识别出所有这些类型的实体以及识别出的实体之间的所有关系。
-                        
+
             -步骤-
             1. 识别所有实体。对于每个识别出的实体，提取以下信息：
             - entity_name：实体的名称，首字母大写
             - entity_type：以下类型之一：[{entity_types}]
             - entity_description：实体的属性和活动的全面描述
             将每个实体格式化为 ("entity"{tuple_delimiter}<entity_name>{tuple_delimiter}<entity_type>{tuple_delimiter}<entity_description>)
-                        
+
             2. 从步骤1中识别出的实体中，识别出所有明确相关的 (source_entity, target_entity) 对。
             对于每对相关的实体，提取以下信息：
             - source_entity：在步骤1中识别的源实体的名称
@@ -152,11 +149,11 @@ public class GraphExtractPrompt {
             - relationship_description：解释你认为源实体和目标实体之间相关的原因
             - relationship_strength：一个表示源实体和目标实体之间关系强度的数字分数
             将每个关系格式化为 ("relationship"{tuple_delimiter}<source_entity>{tuple_delimiter}<target_entity>{tuple_delimiter}<relationship_description>{tuple_delimiter}<relationship_strength>)
-                        
-            3. 以英文返回输出，作为所有在步骤1和步骤2中识别的实体和关系的列表。使用 **{record_delimiter}** 作为列表分隔符。
-                        
+
+            3. 以中文返回输出，作为所有在步骤1和步骤2中识别的实体和关系的列表。使用 **{record_delimiter}** 作为列表分隔符。
+
             4. 完成时，输出 {completion_delimiter}
-                        
+
             ######################
             -示例-
             ######################
@@ -174,13 +171,13 @@ public class GraphExtractPrompt {
             {record_delimiter}
             ("relationship"{tuple_delimiter}MARTIN SMITH{tuple_delimiter}CENTRAL INSTITUTION{tuple_delimiter}Martin Smith is the Chair of the Central Institution and will answer questions at a press conference{tuple_delimiter}9)
             {completion_delimiter}
-                        
+
             ######################
             示例 2:
             Entity_types: ORGANIZATION
             文本:
             TechGlobal's (TG) stock skyrocketed in its opening day on the Global Exchange Thursday. But IPO experts warn that the semiconductor corporation's debut on the public markets isn't indicative of how other newly listed companies may perform.
-                        
+
             TechGlobal, a formerly public company, was taken private by Vision Holdings in 2014. The well-established chip designer says it powers 85% of premium smartphones.
             ######################
             输出:
@@ -190,19 +187,19 @@ public class GraphExtractPrompt {
             {record_delimiter}
             ("relationship"{tuple_delimiter}TECHGLOBAL{tuple_delimiter}VISION HOLDINGS{tuple_delimiter}Vision Holdings formerly owned TechGlobal from 2014 until present{tuple_delimiter}5)
             {completion_delimiter}
-                        
+
             ######################
             示例 3:
             Entity_types: ORGANIZATION,LOCATION,PERSON
             文本:
             Five Aurelians jailed for 8 years in Firuzabad and widely regarded as hostages are on their way home to Aurelia.
-                        
+
             The swap orchestrated by Quintara was finalized when $8bn of Firuzi funds were transferred to financial institutions in Krohaara, the capital of Quintara.
-                        
+
             The exchange initiated in Firuzabad's capital, Tiruzia, led to the four men and one woman, who are also Firuzi nationals, boarding a chartered flight to Krohaara.
-                        
+
             They were welcomed by senior Aurelian officials and are now on their way to Aurelia's capital, Cashion.
-                        
+
             The Aurelians include 39-year-old businessman Samuel Namara, who has been held in Tiruzia's Alhamia Prison, as well as journalist Durke Bataglani, 59, and environmentalist Meggie Tazbah, 53, who also holds Bratinas nationality.
             ######################
             输出:
@@ -247,7 +244,7 @@ public class GraphExtractPrompt {
             {record_delimiter}
             ("relationship"{tuple_delimiter}DURKE BATAGLANI{tuple_delimiter}FIRUZABAD{tuple_delimiter}Durke Bataglani was a hostage in Firuzabad{tuple_delimiter}2)
             {completion_delimiter}
-                        
+
             ######################
             -真实数据-
             ######################

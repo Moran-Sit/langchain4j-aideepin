@@ -138,7 +138,7 @@ public class BeanConfig {
      * @return EmbeddingModel实例
      */
     @Bean
-    @DependsOn("initializer")
+    @DependsOn({"initializer","springUtil"})
     public EmbeddingModel initEmbeddingModel() {
         if (adiProperties.getEmbeddingModel().equals(AdiConstant.EmbeddingModel.ALL_MINILM_L6)) {
             return new AllMiniLmL6V2EmbeddingModel();

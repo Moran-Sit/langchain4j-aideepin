@@ -9,14 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import dev.langchain4j.Internal;
 import dev.langchain4j.store.embedding.filter.Filter;
-import dev.langchain4j.store.embedding.filter.comparison.IsEqualTo;
-import dev.langchain4j.store.embedding.filter.comparison.IsGreaterThan;
-import dev.langchain4j.store.embedding.filter.comparison.IsGreaterThanOrEqualTo;
-import dev.langchain4j.store.embedding.filter.comparison.IsIn;
-import dev.langchain4j.store.embedding.filter.comparison.IsLessThan;
-import dev.langchain4j.store.embedding.filter.comparison.IsLessThanOrEqualTo;
-import dev.langchain4j.store.embedding.filter.comparison.IsNotEqualTo;
-import dev.langchain4j.store.embedding.filter.comparison.IsNotIn;
+import dev.langchain4j.store.embedding.filter.comparison.*;
 import dev.langchain4j.store.embedding.filter.logical.And;
 import dev.langchain4j.store.embedding.filter.logical.Not;
 import dev.langchain4j.store.embedding.filter.logical.Or;
@@ -112,6 +105,10 @@ class AdiNeo4jFilterMapper {
             return mapNot(item);
         } else if (filter instanceof Or item) {
             return mapOr(item);
+        } else if (filter instanceof ContainsString item) {
+            Expression cypherLiteral = toCypherLiteral(item.key());
+            Expression cypherLiteral1 = toCypherLiteral(item.comparisonValue());
+            return node.property(cypherLiteral).contains(cypherLiteral1);
         } else {
             throw new UnsupportedOperationException(
                     UNSUPPORTED_FILTER_TYPE_ERROR + filter.getClass().getName());

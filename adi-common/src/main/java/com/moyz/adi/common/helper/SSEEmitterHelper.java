@@ -107,7 +107,7 @@ public class SSEEmitterHelper {
      * @param sseAskParams 参数
      * @return 用户请求标识
      */
-    public String registerEventStreamListener(SseAskParams sseAskParams) {
+    public String  registerEventStreamListener(SseAskParams sseAskParams) {
         User user = sseAskParams.getUser();
         String askingKey = MessageFormat.format(RedisKeyConstant.USER_ASKING, user.getId());
         SseEmitter sseEmitter = sseAskParams.getSseEmitter();

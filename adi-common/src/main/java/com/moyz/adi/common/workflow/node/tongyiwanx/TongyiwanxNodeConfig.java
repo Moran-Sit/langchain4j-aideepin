@@ -10,4 +10,7 @@ public class TongyiwanxNodeConfig {
     private String prompt;
     private String size;
     private Integer seed;
+    @JsonProperty("generate_number")
+    private Integer generateNumber;
+
 }

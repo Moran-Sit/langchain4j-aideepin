@@ -16,6 +16,9 @@ public class QuotaHelper {
     private UserDayCostService userDayCostService;
 
     public ErrorEnum checkTextQuota(User user) {
+        if(user.getIsAdmin()){
+            return null;
+        }
         int userQuotaByTokenDay = user.getQuotaByTokenDaily();
         int userQuotaByTokenMonth = user.getQuotaByTokenMonthly();
         int userQuotaByRequestDay = user.getQuotaByRequestDaily();
@@ -39,6 +42,9 @@ public class QuotaHelper {
      * @return 错误码
      */
     public ErrorEnum checkImageQuota(User user, boolean isFree) {
+        if(user.getIsAdmin()){
+            return null;
+        }
         int userDailyQuota = user.getQuotaByImageDaily();
         int userMonthlyQuota = user.getQuotaByImageMonthly();
         CostStat costStat = userDayCostService.costStatByUser(user.getId(), isFree);

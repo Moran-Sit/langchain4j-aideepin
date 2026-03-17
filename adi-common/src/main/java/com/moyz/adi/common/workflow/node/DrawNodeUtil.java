@@ -35,7 +35,7 @@ public class DrawNodeUtil {
             imageUrl = FileOperatorContext.getFileUrl(adiFile);
         }
         NodeIODataFilesContent datContent = new NodeIODataFilesContent();
-        datContent.setValue(List.of(imageUrl));
+        datContent.setValue(images);
         datContent.setTitle("");
         List<NodeIOData> result = List.of(NodeIOData.builder().name(DEFAULT_OUTPUT_PARAM_NAME).content(datContent).build());
         return NodeProcessResult.builder().content(result).build();

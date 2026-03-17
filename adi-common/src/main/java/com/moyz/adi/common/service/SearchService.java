@@ -17,6 +17,7 @@ import com.moyz.adi.common.rag.EmbeddingRagContext;
 import com.moyz.adi.common.searchengine.SearchEngineServiceContext;
 import com.moyz.adi.common.util.PromptUtil;
 import com.moyz.adi.common.util.UuidUtil;
+import com.moyz.adi.common.vo.ChatModelBuilderProperties;
 import com.moyz.adi.common.vo.ChatModelRequestParams;
 import com.moyz.adi.common.vo.RetrieverCreateParam;
 import com.moyz.adi.common.vo.SseAskParams;
@@ -42,6 +43,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
+import static com.moyz.adi.common.cosntant.AdiConstant.LLM_TEMPERATURE_DEFAULT;
 import static com.moyz.adi.common.cosntant.AdiConstant.RetrieveContentFrom.WEB;
 import static com.moyz.adi.common.cosntant.AdiConstant.SSE_TIMEOUT;
 import static com.moyz.adi.common.enums.ErrorEnum.B_NO_ANSWER;
@@ -252,6 +254,10 @@ public class SearchService {
         );
         sseAskParams.setSseEmitter(sseEmitter);
         sseAskParams.setModelName(modelName);
+        sseAskParams.setModelProperties(
+                ChatModelBuilderProperties.builder()
+                        .temperature(LLM_TEMPERATURE_DEFAULT)
+                        .build());
         new CompositeRag(WEB).ragChat(List.of(contentRetriever), sseAskParams, (response, promptMeta, answerMeta) -> {
 
             sseEmitterHelper.sendComplete(user.getId(), sseAskParams.getSseEmitter());

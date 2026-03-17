@@ -17,14 +17,15 @@ import com.moyz.adi.common.util.AesUtil;
 import com.moyz.adi.common.util.MPPageUtil;
 import com.moyz.adi.common.util.PrivilegeUtil;
 import com.moyz.adi.common.util.UuidUtil;
-import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.http.HttpMcpTransport;
+import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
@@ -56,6 +57,7 @@ public class UserMcpService extends ServiceImpl<UserMcpMapper, UserMcp> {
     public Page<UserMcpDto> searchByUserId(Long userId, Integer currentPage, Integer pageSize) {
         Page<UserMcp> page = this.lambdaQuery()
                 .eq(UserMcp::getUserId, userId)
+                .eq(UserMcp::getIsEnable,true)
                 .eq(UserMcp::getIsDeleted, false)
                 .orderByDesc(UserMcp::getUpdateTime)
                 .page(new Page<>(currentPage, pageSize));
@@ -120,7 +122,7 @@ public class UserMcpService extends ServiceImpl<UserMcpMapper, UserMcp> {
             if (null != editReq.getIsEnable()) {
                 updateObj.setIsEnable(editReq.getIsEnable());
             }
-            baseMapper.updateById(userMcp);
+            baseMapper.updateById(updateObj);
         }
         UserMcpDto dto = new UserMcpDto();
         BeanUtils.copyProperties(userMcp, dto);
@@ -161,12 +163,24 @@ public class UserMcpService extends ServiceImpl<UserMcpMapper, UserMcp> {
             if (AdiConstant.McpConstant.TRANSPORT_TYPE_SSE.equals(mcp.getTransportType())) {
                 String httpQueryString = createHttpQueryString(mcp, userMcp);
                 String url = mcp.getSseUrl();
-                if (!url.contains("?")) {
-                    url = url + "?";
+                if(StringUtils.isNotBlank(httpQueryString)){
+                    url = url + "?" + httpQueryString;
                 }
                 transport = new HttpMcpTransport.Builder()
-                        .sseUrl(url + httpQueryString)
-                        .timeout(Duration.ofSeconds(mcp.getSseTimeout() > 0 ? mcp.getSseTimeout() : 30))
+                        .sseUrl(url)
+//                        .timeout(Duration.ofSeconds(mcp.getSseTimeout() > 0 ? mcp.getSseTimeout() : 30))
+                        .logRequests(true)
+                        .logResponses(true)
+                        .build();
+            } else if (AdiConstant.McpConstant.TRANSPORT_TYPE_STREAMABLE.equals(mcp.getTransportType())) {
+                String httpQueryString = createHttpQueryString(mcp, userMcp);
+                String url = mcp.getSseUrl();
+                if(StringUtils.isNotBlank(httpQueryString)){
+                    url = url + "?" + httpQueryString;
+                }
+                transport = new StreamableHttpMcpTransport.Builder()
+                        .url(url)
+                        .timeout(Duration.ofSeconds(mcp.getSseTimeout() > 0 ? mcp.getSseTimeout() : 600))
                         .logRequests(true)
                         .logResponses(true)
                         .build();
@@ -179,6 +193,7 @@ public class UserMcpService extends ServiceImpl<UserMcpMapper, UserMcp> {
             }
             McpClient mcpClient = new DefaultMcpClient.Builder()
                     .transport(transport)
+                    .autoHealthCheck(false)
                     .build();
             result.add(mcpClient);
         }

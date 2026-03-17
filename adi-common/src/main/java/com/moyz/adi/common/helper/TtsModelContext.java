@@ -24,7 +24,7 @@ public class TtsModelContext {
     private final AbstractTtsModelService current;
 
     /**
-     * 直接由系统设置来决定使用哪个TTS模型，不需要让用户选择。
+     * 直接由系统设置来决定使用哪个TTS(Text-to-Speech)模型，不需要让用户选择。
      */
     public TtsModelContext() {
         String asrSetting = SysConfigService.getByKey(AdiConstant.SysConfigKey.TTS_SETTING);

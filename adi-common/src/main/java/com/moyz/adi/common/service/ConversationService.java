@@ -364,7 +364,7 @@ public class ConversationService extends ServiceImpl<ConversationMapper, Convers
         }
         if (null != convEditReq.getMcpIds()) {
             List<Long> filteredMcpIds = filterEnableMcpIds(convEditReq.getMcpIds());
-            if (filteredMcpIds.isEmpty()) {
+            if (!filteredMcpIds.isEmpty()) {
                 one.setMcpIds(StringUtils.join(filteredMcpIds, ","));
             }
         }

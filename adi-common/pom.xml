@@ -20,5 +20,10 @@
             <version>1.0.0</version>
             <systemPath>${project.basedir}/src/lib/adi-age-jdbc.jar</systemPath>
         </dependency>
+        <dependency>
+            <groupId>com.hankcs</groupId>
+            <artifactId>hanlp</artifactId>
+            <version>portable-1.8.6</version>
+        </dependency>
     </dependencies>
 </project>

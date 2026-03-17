@@ -14,8 +14,10 @@ import com.moyz.adi.common.enums.EmbeddingStatusEnum;
 import com.moyz.adi.common.enums.GraphicalStatusEnum;
 import com.moyz.adi.common.exception.BaseException;
 import com.moyz.adi.common.helper.LLMContext;
+import com.moyz.adi.common.helper.TextHelper;
 import com.moyz.adi.common.mapper.KnowledgeBaseItemMapper;
 import com.moyz.adi.common.rag.EmbeddingRagContext;
+import com.moyz.adi.common.rag.GraphRag;
 import com.moyz.adi.common.rag.GraphRagContext;
 import com.moyz.adi.common.service.embedding.IEmbeddingService;
 import com.moyz.adi.common.languagemodel.AbstractLLMService;
@@ -71,7 +73,8 @@ public class KnowledgeBaseItemService extends ServiceImpl<KnowledgeBaseItemMappe
         if (StringUtils.isNotBlank(itemEditReq.getBrief())) {
             item.setBrief(itemEditReq.getBrief());
         } else {
-            item.setBrief(StringUtils.substring(itemEditReq.getRemark(), 0, 200));
+            item.setBrief(TextHelper.generateBrief(itemEditReq.getRemark()));
+//            item.setBrief(StringUtils.substring(itemEditReq.getRemark(), 0, 200));
         }
         item.setRemark(itemEditReq.getRemark());
         if (null == itemEditReq.getId() || itemEditReq.getId() < 1) {
@@ -194,7 +197,8 @@ public class KnowledgeBaseItemService extends ServiceImpl<KnowledgeBaseItemMappe
             );
 
             //Ingest document
-            GraphRagContext.get(KNOWLEDGE_BASE).ingest(
+            GraphRag graphRag = GraphRagContext.get(KNOWLEDGE_BASE);
+            graphRag.ingest(
                     GraphIngestParams.builder()
                             .user(user)
                             .document(document)

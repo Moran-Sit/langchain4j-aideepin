@@ -15,6 +15,7 @@ import com.moyz.adi.common.exception.BaseException;
 import com.moyz.adi.common.file.FileOperatorContext;
 import com.moyz.adi.common.helper.LLMContext;
 import com.moyz.adi.common.helper.SSEEmitterHelper;
+import com.moyz.adi.common.helper.TextHelper;
 import com.moyz.adi.common.mapper.KnowledgeBaseMapper;
 import com.moyz.adi.common.rag.*;
 import com.moyz.adi.common.service.embedding.IEmbeddingService;
@@ -22,6 +23,7 @@ import com.moyz.adi.common.util.*;
 import com.moyz.adi.common.vo.*;
 import dev.langchain4j.data.document.Document;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.store.embedding.filter.comparison.IsEqualTo;
 import jakarta.annotation.Resource;
@@ -172,7 +174,7 @@ public class KnowledgeBaseService extends ServiceImpl<KnowledgeBaseMapper, Knowl
             knowledgeBaseItem.setKbUuid(knowledgeBase.getUuid());
             knowledgeBaseItem.setSourceFileId(adiFile.getId());
             knowledgeBaseItem.setTitle(fileName);
-            knowledgeBaseItem.setBrief(StringUtils.substring(content, 0, 200));
+            knowledgeBaseItem.setBrief(TextHelper.generateBrief(content));
             knowledgeBaseItem.setRemark(content);
             boolean success = knowledgeBaseItemService.save(knowledgeBaseItem);
             if (success && Boolean.TRUE.equals(indexAfterUpload)) {

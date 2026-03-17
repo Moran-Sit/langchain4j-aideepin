@@ -1,11 +1,13 @@
 package com.moyz.adi.common.workflow.node.answer;
 
+import com.google.common.collect.Lists;
 import com.moyz.adi.common.entity.WorkflowComponent;
 import com.moyz.adi.common.entity.WorkflowNode;
 import com.moyz.adi.common.workflow.NodeProcessResult;
 import com.moyz.adi.common.workflow.WfNodeState;
 import com.moyz.adi.common.workflow.WfState;
 import com.moyz.adi.common.workflow.WorkflowUtil;
+import com.moyz.adi.common.workflow.data.NodeIOData;
 import com.moyz.adi.common.workflow.node.AbstractWfNode;
 import dev.langchain4j.data.message.UserMessage;
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +43,15 @@ public class LLMAnswerNode extends AbstractWfNode {
         }
         log.info("LLM prompt:{}", prompt);
         String modelName = nodeConfigObj.getModelName();
+        NodeProcessResult nodeProcessResult = new NodeProcessResult();
         //调用LLM
-        WorkflowUtil.streamingInvokeLLM(wfState, state, node, nodeConfigObj.getModelPlatform(), modelName, List.of(UserMessage.from(prompt)));
-        return new NodeProcessResult();
+        if(Boolean.FALSE.equals(nodeConfigObj.getStreaming())) {
+            log.info("=========non-stream invoke");
+            NodeIOData nodeIOData = WorkflowUtil.invokeLLM(wfState, nodeConfigObj.getModelPlatform(), modelName, prompt);
+            nodeProcessResult.setContent(Lists.newArrayList(nodeIOData));
+        }else {
+            WorkflowUtil.streamingInvokeLLM(wfState, state, node, nodeConfigObj.getModelPlatform(), modelName, List.of(UserMessage.from(prompt)));
+        }
+        return nodeProcessResult;
     }
 }

@@ -56,6 +56,9 @@ public class AdiConstant {
 
     public static final String DEFAULT_MODEL = "gpt-3.5-turbo";
 
+    public static final String SILICONFLOW_DEFAULT_FREE_MODEL = "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B";
+
+
     public static final String CREATE_IMAGE_RESP_FORMATS_B64JSON = "b64_json";
 
     public static final String OPENAI_CREATE_IMAGE_RESP_FORMATS_URL = "url";
@@ -65,26 +68,44 @@ public class AdiConstant {
     public static final List<String> DALLE3_CREATE_IMAGE_SIZES = List.of("1024x1024", "1024x1792", "1792x1024");
 
     /**
+     * 文本摘要模板
+     */
+    public static final String BRIEF_PROMPT_TEMPLATE = """
+            请根据文本内容整理成一段连贯、通顺的摘要
+            
+            输出要求：
+            - 要求输出一段语言通畅、逻辑清晰的文本
+            - 字数控制在全文字数的10%-30%
+            - 避免使用列表形式，采用连贯的段落表达
+            - 突出关键信息，去除冗余内容
+            
+            文本内容：
+            {{content}}
+            全文字数：
+            {{length}}
+            """;
+
+    /**
      * 可能的 extraInfo 如适用转音频的要求： 3. 回答的内容要尽量口语化，以方便将内容转成语音
      */
     public static final PromptTemplate PROMPT_INFO_EXTRA_TEMPLATE = PromptTemplate.from("""
             ## 任务
             根据已知信息及用户的记忆，尽可能准确地回答用户的问题
-                        
+            
             ## 要求
             1. 根据对用户的记忆，回答时可以适当调整语气和风格，以更符合用户的偏好
             2. 回答的内容不能让用户感知到已知信息的存在
             {{extraInfo}}
-                        
+            
             ## 用户的问题
             {{question}}
-                        
+
             ## 已知信息
             {{information}}
-                        
+
             ## 关于用户的记忆
             {{memory}}
-                        
+
             ## 输出语言
             使用用户提问的语言进行内容输出
             """);
@@ -92,6 +113,8 @@ public class AdiConstant {
     public static final String PROMPT_EXTRA_AUDIO = "3. 回答的内容要尽量口语化，以方便将内容转成语音";
 
     public static final Double LLM_TEMPERATURE_DEFAULT = 0.7D;
+    public static final Double LLM_LOW_TEMPERATURE_DEFAULT = 0.2D;
+
     public static final Double RAG_RETRIEVE_MIN_SCORE_DEFAULT = 0.6D;
 
     public static class ConversationConstant {
@@ -313,7 +336,7 @@ public class AdiConstant {
     public static final String LLM_INPUT_TYPE_AUDIO = "audio";
     public static final String LLM_INPUT_TYPE_VIDEO = "video";
 
-    public static final String[] GRAPH_ENTITY_EXTRACTION_ENTITY_TYPES = {"ORGANIZATION", "PERSON", "GEO", "EVENT"};
+    public static final String[] GRAPH_ENTITY_EXTRACTION_ENTITY_TYPES = {"ORGANIZATION", "PERSON", "LOCATION", "EVENT"};
     public static final String GRAPH_TUPLE_DELIMITER = "<|>";
     public static final String GRAPH_RECORD_DELIMITER = "##";
     public static final String GRAPH_COMPLETION_DELIMITER = "<|COMPLETE|>";
@@ -417,6 +440,7 @@ public class AdiConstant {
     public static class McpConstant {
         public static final String TRANSPORT_TYPE_SSE = "sse";
         public static final String TRANSPORT_TYPE_STDIO = "stdio";
+        public static final String TRANSPORT_TYPE_STREAMABLE = "streamable";
         public static final String INSTALL_TYPE_REMOTE = "remote";
         public static final String INSTALL_TYPE_WASM = "wasm";
         public static final String INSTALL_TYPE_LOCAL = "local";

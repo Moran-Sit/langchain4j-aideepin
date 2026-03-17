@@ -53,16 +53,19 @@ public class OpenAiLLMService extends AbstractLLMService {
                 .baseUrl(platform.getBaseUrl())
                 .modelName(aiModel.getName())
                 .temperature(properties.getTemperature())
+                //TODO 建议是否需要考虑topP参数
                 .maxRetries(1)
-                .timeout(Duration.of(60, ChronoUnit.SECONDS))
+                .timeout(Duration.of(600, ChronoUnit.SECONDS))
                 .apiKey(platform.getApiKey());
-        if (StringUtils.isNotBlank(platform.getBaseUrl())) {
-            builder.baseUrl(platform.getBaseUrl());
-        }
+        HttpClient.Builder httpClientBuilder = HttpClient.newBuilder();
         if (null != proxyAddress && platform.getIsProxyEnable()) {
-            HttpClient.Builder httpClientBuilder = HttpClient.newBuilder().proxy(ProxySelector.of(proxyAddress));
-            builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
+            httpClientBuilder.proxy(ProxySelector.of(proxyAddress));
+//            builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
         }
+        if(platform.getIsOpenaiApiCompatible()){
+            httpClientBuilder.version(HttpClient.Version.HTTP_1_1);
+        }
+        builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
         return builder.build();
     }
 
@@ -78,11 +81,18 @@ public class OpenAiLLMService extends AbstractLLMService {
                 .modelName(aiModel.getName())
                 .temperature(temperature)
                 .apiKey(platform.getApiKey())
-                .timeout(Duration.of(60, ChronoUnit.SECONDS));
+                .logRequests(true)
+                .logResponses(true)
+                .timeout(Duration.of(600, ChronoUnit.SECONDS));
+        HttpClient.Builder httpClientBuilder = HttpClient.newBuilder();
         if (null != proxyAddress && platform.getIsProxyEnable()) {
-            HttpClient.Builder httpClientBuilder = HttpClient.newBuilder().proxy(ProxySelector.of(proxyAddress));
-            builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
+            httpClientBuilder.proxy(ProxySelector.of(proxyAddress));
+//            builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
         }
+        if(platform.getIsOpenaiApiCompatible()){
+            httpClientBuilder.version(HttpClient.Version.HTTP_1_1);
+        }
+        builder.httpClientBuilder(JdkHttpClient.builder().httpClientBuilder(httpClientBuilder));
         return builder.build();
     }
 

@@ -38,6 +38,6 @@ public class KnowledgeBaseGraphController {
                 .values()
                 .stream()
                 .toList();
-        return Map.of("vertices", filteredVertices, "edges", pair.getRight());
+        return Map.of("vertices", filteredVertices, "edges", pair.getRight().stream().collect(Collectors.groupingBy(GraphEdge::getId, Collectors.reducing((existing, replacement) -> existing))).values());
     }
 }

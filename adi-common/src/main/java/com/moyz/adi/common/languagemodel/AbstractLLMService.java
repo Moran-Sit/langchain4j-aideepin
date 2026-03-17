@@ -1,5 +1,7 @@
 package com.moyz.adi.common.languagemodel;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.moyz.adi.common.cosntant.AdiConstant;
@@ -21,6 +23,7 @@ import com.moyz.adi.common.vo.*;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.*;
+import dev.langchain4j.http.client.sse.ServerSentEvent;
 import dev.langchain4j.mcp.McpToolProvider;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.memory.chat.TokenWindowChatMemory;
@@ -34,6 +37,7 @@ import dev.langchain4j.model.chat.request.ResponseFormat;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.PartialThinking;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolService;
 import dev.langchain4j.service.tool.ToolServiceContext;
@@ -42,12 +46,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.checkerframework.checker.units.qual.A;
+import org.checkerframework.checker.units.qual.C;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import static com.moyz.adi.common.cosntant.AdiConstant.CustomChatRequestParameterKeys.ENABLE_THINKING;
 import static com.moyz.adi.common.cosntant.AdiConstant.LLM_MAX_INPUT_TOKENS_DEFAULT;
@@ -65,6 +74,12 @@ public abstract class AbstractLLMService extends CommonModelService {
 
     @Getter
     private final TtsSetting ttsSetting;
+
+    private static final int MAX_RECURSION_DEPTH = 5;
+
+    private static final ThreadLocal<Map<String, AtomicInteger>> TOOL_EXECUTION_DEPTH_MAP = ThreadLocal.withInitial(HashMap::new);
+
+    static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     protected AbstractLLMService(AiModel aiModel, ModelPlatform modelPlatform) {
         super(aiModel, modelPlatform);
@@ -201,6 +216,7 @@ public abstract class AbstractLLMService extends CommonModelService {
             public void onPartialResponse(String partialResponse) {
                 SSEEmitterHelper.parseAndSendPartialMsg(params.getSseEmitter(), partialResponse);
                 ttsOnPartialMessage(params, partialResponse);
+                // 这里调用外部方法
             }
 
             @Override
@@ -229,6 +245,10 @@ public abstract class AbstractLLMService extends CommonModelService {
                 } else {
                     TtsJobInfo jobInfo = ttsOnComplete(params);
                     String filePath = null != jobInfo ? jobInfo.getFilePath() : null;
+                    //兼容处理部分模型调用工具无Text场景
+                    if(StringUtils.isBlank(responseAiMessage.text())) {
+                        response = rebuildResponse(response, this::onPartialResponse);
+                    }
                     //结束整个对话任务
                     Pair<PromptMeta, AnswerMeta> pair = SSEEmitterHelper.calculateToken(response, params.getUuid());
                     params.getConsumer().accept(new LLMResponseContent(response.aiMessage().thinking(), response.aiMessage().text(), filePath), pair.getLeft(), pair.getRight());
@@ -242,6 +262,32 @@ public abstract class AbstractLLMService extends CommonModelService {
                 closeMcpClients(params.getMcpClients());
             }
         });
+    }
+
+    private ChatResponse rebuildResponse(ChatResponse response, Consumer<String> consumer){
+        AiMessage aiMessage = response.aiMessage();
+        StringBuilder sb = new StringBuilder();
+        if(!(response.metadata() instanceof OpenAiChatResponseMetadata openAiChatResponseMetadata)){
+            return response;
+        }
+        List<String> dataList = openAiChatResponseMetadata.rawServerSentEvents().stream().map(ServerSentEvent::data).toList();
+        for (String data : dataList){
+            String partialContent = this.parseReasoningContent(data);
+            if(StringUtils.isNotBlank(partialContent)){
+                sb.append(partialContent);
+                consumer.accept(partialContent);
+            }
+        }
+        return ChatResponse.builder()
+                .aiMessage(AiMessage.builder()
+                        .text(sb.toString())
+                        .thinking(aiMessage.thinking())
+                        .toolExecutionRequests(aiMessage.toolExecutionRequests())
+                        .attributes(aiMessage.attributes())
+                        .build())
+                .metadata(response.metadata())
+                .build();
+
     }
 
     public ChatResponse chat(SseAskParams params) {
@@ -282,15 +328,27 @@ public abstract class AbstractLLMService extends CommonModelService {
             ChatResponse chatResponse = chatModel.chat(chatRequest);
             AiMessage responseAiMessage = chatResponse.aiMessage();
             if (responseAiMessage.hasToolExecutionRequests()) {
-                Map<ToolSpecification, McpClient> toolSpecificationMcpClientMap = getRequestTools(chatModelRequestParams.getMcpClients());
-                List<ToolExecutionResultMessage> toolExecutionMessages = createToolExecutionMessages(responseAiMessage, toolSpecificationMcpClientMap);
+                cacheTokenUsage(uuid, chatResponse);
 
-                AiMessage aiMessage = AiMessage.aiMessage(responseAiMessage.toolExecutionRequests());
+                List<ToolExecutionRequest> toolExecutionRequests = responseAiMessage.toolExecutionRequests();
+                ToolExecutionRequest toolExecutionRequest = checkToolRecursionDepth(toolExecutionRequests);
+                if (toolExecutionRequest != null) {
+                    return ChatResponse.builder()
+                            .aiMessage(AiMessage.builder()
+                                    .text("工具调用达到最大次数，停止调用，工具名称：" + toolExecutionRequest.name())
+                                    .build())
+                            .metadata(chatResponse.metadata())
+                            .build();
+                }
+                Map<ToolSpecification, McpClient> toolSpecificationMcpClientMap = getRequestTools(chatModelRequestParams.getMcpClients());
+                //调用工具
+                List<ToolExecutionResultMessage> toolExecutionMessages = createToolExecutionMessages(responseAiMessage, toolSpecificationMcpClientMap);
+                this.addToolRecursionDepth(toolExecutionMessages);
+                AiMessage aiMessage = AiMessage.aiMessage(toolExecutionRequests);
                 List<ChatMessage> messages = new ArrayList<>(chatRequest.messages());
                 messages.add(aiMessage);
                 messages.addAll(toolExecutionMessages);
 
-                cacheTokenUsage(uuid, chatResponse);
 
                 // recursive call now with tool calling results
                 return innerChat(uuid, chatModel, chatModelRequestParams, ChatRequest.builder()
@@ -304,6 +362,31 @@ public abstract class AbstractLLMService extends CommonModelService {
             closeMcpClients(chatModelRequestParams.getMcpClients());
         }
     }
+
+    private void addToolRecursionDepth(List<ToolExecutionResultMessage> toolExecutionResultMessages) {
+        for (ToolExecutionResultMessage toolExecutionResultMessage : toolExecutionResultMessages) {
+            String toolId = toolExecutionResultMessage.id();
+            Map<String, AtomicInteger> depthMap = TOOL_EXECUTION_DEPTH_MAP.get();
+            AtomicInteger currentDepth = depthMap.getOrDefault(toolId, new AtomicInteger(0));
+            currentDepth.incrementAndGet();
+            depthMap.put(toolId, currentDepth);
+        }
+    }
+
+    private ToolExecutionRequest checkToolRecursionDepth(List<ToolExecutionRequest> toolExecutionRequests) {
+        for (ToolExecutionRequest toolExecutionRequest : toolExecutionRequests) {
+            String toolId = toolExecutionRequest.id();
+            Map<String, AtomicInteger> depthMap = TOOL_EXECUTION_DEPTH_MAP.get();
+            AtomicInteger currentDepth = depthMap.getOrDefault(toolId, new AtomicInteger(0));
+            if (currentDepth.get() >= MAX_RECURSION_DEPTH) {
+                log.info("========当前线程工具{}({})，重复执行次数{}", toolExecutionRequest.name(), toolId, currentDepth);
+                return toolExecutionRequest;
+            }
+        }
+        return null;
+    }
+
+
 
     /**
      * 缓存token使用情况
@@ -319,7 +402,7 @@ public abstract class AbstractLLMService extends CommonModelService {
     }
 
 
-    private List<ChatMessage> createChatMessages(ChatModelRequestParams chatModelRequestParams) {
+    public List<ChatMessage> createChatMessages(ChatModelRequestParams chatModelRequestParams) {
         String memoryId = chatModelRequestParams.getMemoryId();
         List<Content> userContents = new ArrayList<>();
         userContents.add(TextContent.from(chatModelRequestParams.getUserMessage()));
@@ -385,8 +468,11 @@ public abstract class AbstractLLMService extends CommonModelService {
         return chatMessages;
     }
 
-    private Map<ToolSpecification, McpClient> getRequestTools(List<McpClient> mcpClients) {
+    public Map<ToolSpecification, McpClient> getRequestTools(List<McpClient> mcpClients) {
         Map<ToolSpecification, McpClient> tools = new HashMap<>();
+        if (CollectionUtils.isEmpty(mcpClients)) {
+            return tools;
+        }
         // MCP Tools
         for (McpClient mcpClient : mcpClients) {
             for (ToolSpecification toolSpecification : mcpClient.listTools()) {
@@ -402,7 +488,7 @@ public abstract class AbstractLLMService extends CommonModelService {
         return tools;
     }
 
-    private ChatRequest createChatRequest(ChatModelRequestParams httpRequestParams, ChatModelBuilderProperties modelProperties) {
+    public ChatRequest createChatRequest(ChatModelRequestParams httpRequestParams, ChatModelBuilderProperties modelProperties) {
 
         log.info("sseChat,messageId:{}", httpRequestParams.getMemoryId());
         List<ChatMessage> chatMessages = createChatMessages(httpRequestParams);
@@ -438,8 +524,8 @@ public abstract class AbstractLLMService extends CommonModelService {
 
         // Enable thinking
         Map<String, Object> customParameters = new HashMap<>();
-        if (null != httpRequestParams.getReturnThinking()) {
-            customParameters.put(ENABLE_THINKING, httpRequestParams.getReturnThinking());
+        if (Boolean.TRUE.equals(httpRequestParams.getReturnThinking())) {
+            customParameters.put(ENABLE_THINKING, true);
         }
         ChatRequestParameters parameters = doCreateChatRequestParameters(builder.build(), customParameters);
 
@@ -453,7 +539,7 @@ public abstract class AbstractLLMService extends CommonModelService {
         return defaultParameters;
     }
 
-    private List<ToolExecutionResultMessage> createToolExecutionMessages(AiMessage aiMessage, Map<ToolSpecification, McpClient> toolSpecificationMcpClientMap) {
+    public List<ToolExecutionResultMessage> createToolExecutionMessages(AiMessage aiMessage, Map<ToolSpecification, McpClient> toolSpecificationMcpClientMap) {
         List<ToolExecutionResultMessage> toolExecutionMessages = new ArrayList<>();
         aiMessage.toolExecutionRequests().forEach(req -> {
             log.warn("tool exec request:{},", req);
@@ -474,7 +560,7 @@ public abstract class AbstractLLMService extends CommonModelService {
                 log.info("tool execute result:{}", result);
                 toolExecutionMessages.add(ToolExecutionResultMessage.from(req, result));
             } catch (Exception e) {
-                log.debug("Error executing tool " + req, e);
+                log.error("Error executing tool {}" ,req, e);
                 toolExecutionMessages.add(ToolExecutionResultMessage.from(req, e.getMessage()));
             }
         });
@@ -507,6 +593,9 @@ public abstract class AbstractLLMService extends CommonModelService {
     }
 
     private void closeMcpClients(List<McpClient> mcpClients) {
+        if (CollectionUtils.isEmpty(mcpClients)) {
+            return;
+        }
         mcpClients.forEach(item -> {
             try {
                 item.close();
@@ -538,5 +627,37 @@ public abstract class AbstractLLMService extends CommonModelService {
             return ToolExecutionRequest.builder().id("id_" + UuidUtil.createShort()).name(name).arguments(arguments).build();
         }
         return req;
+    }
+
+    private String parseReasoningContent(String sseData) {
+        try {
+            if (sseData == null || sseData.isBlank()) {
+                return null;
+            }
+
+            JsonNode root = OBJECT_MAPPER.readTree(sseData);
+            JsonNode choices = root.path("choices");
+
+            if (!choices.isArray()) {
+                return null;
+            }
+
+            for (JsonNode choice : choices) {
+                JsonNode delta = choice.path("delta");
+                if (delta.isMissingNode()) {
+                    continue;
+                }
+
+                JsonNode reasoningNode = delta.get("reasoning_content");
+                if (reasoningNode != null && !reasoningNode.isNull()) {
+                    return reasoningNode.asText();
+                }
+            }
+            return null;
+        } catch (Exception e) {
+            // 不要中断流式解析
+            log.warn("Failed to parse reasoning_content from SSE chunk", e);
+            return null;
+        }
     }
 }

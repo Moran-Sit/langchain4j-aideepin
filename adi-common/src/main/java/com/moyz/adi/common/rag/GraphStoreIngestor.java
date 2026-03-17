@@ -1,5 +1,6 @@
 package com.moyz.adi.common.rag;
 
+import com.google.common.collect.Maps;
 import com.moyz.adi.common.cosntant.AdiConstant;
 import com.moyz.adi.common.enums.ErrorEnum;
 import com.moyz.adi.common.exception.BaseException;
@@ -21,10 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.commons.lang3.tuple.Triple;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 
 import static com.moyz.adi.common.cosntant.AdiConstant.MAX_METADATA_VALUE_LENGTH;
@@ -168,10 +166,10 @@ public class GraphStoreIngestor {
                     if (CollectionUtils.isNotEmpty(existVertices)) {
                         GraphVertex existVertex = existVertices.get(0);
                         String newTextSegmentId = existVertex.getTextSegmentId() + "," + textSegmentId;
-                        String newDesc = existVertex.getDescription() + "\n" + entityDescription;
+                        String newDesc = existVertex.getDescription() + "\n" + entityDescription; //TODO 这里的描述一直追加？
 
-                        appendExistsToNewOne(existVertex.getMetadata(), metadata);
-                        GraphVertex newData = GraphVertex.builder().textSegmentId(newTextSegmentId).description(newDesc).metadata(metadata).build();
+                        Map<String, Object> newMetadata = appendExistsToNewOne(existVertex.getMetadata(), metadata);
+                        GraphVertex newData = GraphVertex.builder().textSegmentId(newTextSegmentId).description(newDesc).metadata(newMetadata).build();
                         graphStore.updateVertex(
                                 GraphVertexUpdateInfo.builder()
                                         .name(entityName)
@@ -246,7 +244,7 @@ public class GraphStoreIngestor {
                             .metadataFilter(filter)
                             .build());
                     Triple<GraphVertex, GraphEdge, GraphVertex> graphEdgeWithVertices = graphStore.getEdge(search);
-                    if (null != graphEdgeWithVertices) {
+                    if (null != graphEdgeWithVertices) { //边已存在，更新边的信息
                         GraphEdge existGraphEdge = graphEdgeWithVertices.getMiddle();
                         weight += existGraphEdge.getWeight();
                         GraphEdgeEditInfo graphEdgeEditInfo = new GraphEdgeEditInfo();
@@ -258,14 +256,15 @@ public class GraphStoreIngestor {
                                 .names(List.of(targetName))
                                 .metadataFilter(filter)
                                 .build());
+                        //TODO metadata循环外定义的，会导致新值已经追加，!existValue.contains(newValue)这里为True，再次追加的情况
+                        Map<String, Object> newMetadata = appendExistsToNewOne(existGraphEdge.getMetadata(), metadata);
                         graphEdgeEditInfo.setEdge(GraphEdge.builder()
                                 .textSegmentId(existGraphEdge.getTextSegmentId() + "," + chunkId)
                                 .description(existGraphEdge.getDescription() + "\n" + edgeDescription)
                                 .weight(weight)
+                                .metadata(newMetadata)
                                 .build());
                         graphStore.updateEdge(graphEdgeEditInfo);
-
-                        appendExistsToNewOne(existGraphEdge.getMetadata(), metadata);
                     } else {
                         //检查sourceName的节点是否存在，不存在则创建
                         checkOrCreateVertex("", sourceName, chunkId, filter, metadata);
@@ -299,19 +298,21 @@ public class GraphStoreIngestor {
     /**
      * metadata记录的值为Map，如：kb_uuid=>123,kb_item_uuid=>22222,3333，其中类似 3333 的值是追加的，超过最大限度时丢弃最早的数据
      * TODO 重构以记录所有追加的值
-     *
+     * TODO newMetadata循环外定义的，会导致新值已经追加，!existValue.contains(newValue)这里为True，再次追加的情况
      * @param existMetadata 已存在的metadata
      * @param newMetadata   新的metadata
      */
-    private void appendExistsToNewOne(Map<String, Object> existMetadata, Map<String, Object> newMetadata) {
+    private Map<String, Object> appendExistsToNewOne(Map<String, Object> existMetadata, Map<String, Object> newMetadata) {
+        Map<String, Object> metadata = Maps.newHashMap(existMetadata);
         for (String columnName : appendColumns) {
             String existValue = String.valueOf(existMetadata.get(columnName));
             String newValue = String.valueOf(newMetadata.get(columnName));
             if (StringUtils.isNotBlank(existValue) && !existValue.contains(newValue)) {
                 String cleanedTxt = existValue.replaceAll("[\\s\"/\\\\]", "");
-                newMetadata.put(columnName, checkAndRemoveOldest(cleanedTxt) + "," + newValue);
+                metadata.put(columnName, checkAndRemoveOldest(cleanedTxt) + "," + newValue);
             }
         }
+        return metadata;
     }
 
     private String checkAndRemoveOldest(String cleanedTxt) {

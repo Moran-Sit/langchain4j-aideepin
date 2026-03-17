@@ -1,6 +1,7 @@
 package com.moyz.adi.common.workflow.node.tongyiwanx;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.hankcs.hanlp.HanLP;
 import com.moyz.adi.common.entity.Draw;
 import com.moyz.adi.common.entity.WorkflowComponent;
 import com.moyz.adi.common.entity.WorkflowNode;
@@ -59,7 +60,7 @@ public class TongyiwanxNode extends AbstractWfNode {
             throw new BaseException(A_MODEL_NOT_FOUND);
         }
         Draw draw = new Draw();
-        draw.setGenerateNumber(1);
+        draw.setGenerateNumber(nodeConfigObj.getGenerateNumber()  == null ? 1 : nodeConfigObj.getGenerateNumber());
         draw.setPrompt(prompt);
         draw.setGenerateSize(nodeConfigObj.getSize());
         draw.setGenerateSeed(nodeConfigObj.getSeed());
