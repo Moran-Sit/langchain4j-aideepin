@@ -61,7 +61,7 @@ Frontend projects:
 |----------------|:-----|:-----------------| ----- |-----------------| ---------- | --------- |---------|-------------------------------|
 | OpenAI         | ✓    | ✓                | ✓  | ✓               |          |          |         |                               |
 | Dashscope      | ✓    | ✓                |     |                 | ✓       | ✓       | ✓       | ✓                             |
-| SiliconFlow    | ✓    | ✓                |     |                 |          |      ✓   |         | ✓                             |
+| SiliconFlow    | ✓    | ✓                |     |                 |          |      ✓   |     ✓   | ✓                             |
 | Ollama         | ✓    |                  |    |                 |          |          |         |                               |
 | DeepSeek       | ✓    |                  |     |                 |          |          |         |                               |
 | Qianfan        | ✓    |                  |     |                 |          |          |         |                               |
@@ -72,8 +72,8 @@ This repository is for the backend service
 
 Tech stack:
 
-* jdk17
-* springboot3.0.5
+* JDK 17
+* Spring Boot 3.0.5
 * [langchain4j(Java version of LangChain)](https://github.com/langchain4j/langchain4j)
 * [langgraph4j](https://github.com/bsorrentino/langgraph4j)
 * Postgresql
@@ -112,7 +112,7 @@ Frontend tech stack:
       -- Dashscope
       update adi_model_platform set api_key = 'my_dashcope_api_key' where name = 'dashscope';
 
-      --siliconflow
+      -- Siliconflow
       update adi_model_platform set api_key = 'my_siliconflow_api_key' where name = 'siliconflow_setting';
   
       -- Qianfan API key and secret key
@@ -176,39 +176,48 @@ Frontend tech stack:
   docker build . -t aideepin:0.0.1
   docker run -d \
     --name=aideepin \
+    -p 8888:9999 \
     -e APP_PROFILE=[dev|prod] \
     -v="/data/aideepin/logs:/data/logs" \
     aideepin:0.0.1
   ```
+## Contributing Guidelines
+All forms of contributions are welcome, including but not limited to:
+* Submitting Bug Reports
+* Proposing New Features
+* Improving Documentation
+* Submitting Code (PR)
 
+Code Submission Process:
+1. Fork this repository
+1. Create a feature branch (git checkout -b feature/xxx)
+1. Commit changes (git commit -m 'feat: xxx')
+1. Push the branch (git push origin feature/xxx)
+1. Submit a Pull Request
+   
 ## Screenshots
 
 **AI Chat:**
 ![1691583184761](image/README/1691583184761.png)
 
 **AI Drawing:**
-
-![draw_001](image/README/draw_001.png "AI Drawing")
-
 ![draw_002](image/README/draw_002.png "AI Drawing")
 
 **Knowledge Base:**
-![kbindex](image/README/kbidx.png)
-
 ![kb01](image/README/kb01.png)
 
 **Vectorization:**
-
-![kb02](image/README/kb02.png)
-
 ![kb03](image/README/kb03.png)
 
 **Knowledge Graph:**
-
 ![kb_graph_01](image/README/kb_graph_01.png)
 
-![kb_graph_02](image/README/kb_graph_02.png)
+**Workflow:**
+![workflow_01](image/README/workflow.png)
 
-**Quota Statistics:**
+## Recommended Projects
+[Mango Desk](https://github.com/moyangzhan/mango-desk) 
 
-![1691583329105.png](image%2FREADME%2F1691583329105.png)
+Mango Desk is a local-first desktop app for searching your local documents with natural language.
+
+It helps you find information based on what you remember, not file names or folder structures.

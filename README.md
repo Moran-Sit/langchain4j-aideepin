@@ -63,7 +63,7 @@ AIDEEPIN
 |----------| :----- | :------- | ------ | -------- | ---------- | ---------- |---------| ------------- |
 | 灵积       | ✓   | ✓     |      |        | ✓       | ✓       | ✓       | ✓          |
 | OpenAI   | ✓   | ✓     | ✓   | ✓     |          |          |         |             |
-| 硅基流动     | ✓   | ✓       |      |        |          |        ✓  |         | ✓          |
+| 硅基流动     | ✓   | ✓       |      |        |          |        ✓  |   ✓     | ✓          |
 | Ollama   | ✓   |        |      |        |          |          |         |             |
 | DeepSeek | ✓   |        |      |        |          |          |         |             |
 | 千帆       | ✓   |        |      |        |          |          |         |             |
@@ -74,8 +74,8 @@ AIDEEPIN
 
 技术栈：
 
-* jdk17
-* springboot 3.0.5
+* JDK 17
+* Spring Boot 3.0.5
 * [langchain4j(Java version of LangChain)](https://github.com/langchain4j/langchain4j)
 * [langgraph4j](https://github.com/bsorrentino/langgraph4j)
 * Postgresql
@@ -110,10 +110,10 @@ ps: neo4j 与 pgvector + apache age 二选一即可
     -- DeepSeek
     update adi_model_platform set api_key = 'my_deepseek_secret_key' where name = 'deepseek';
 
-    -- openai的secretKey
+    -- openai的SecretKey
     update adi_model_platform set api_key = 'my_openai_secret_key' where name = 'openai';
 
-    -- 灵积大模型平台的apiKey
+    -- 灵积大模型平台的ApiKey
     update adi_model_platform set api_key = 'my_dashcope_api_key' where name = 'dashscope';
 
     -- 硅基流动的配置
@@ -186,10 +186,24 @@ ps: neo4j 与 pgvector + apache age 二选一即可
   docker build . -t aideepin:0.0.1
   docker run -d \
     --name=aideepin \
+    -p 8888:9999 \
     -e APP_PROFILE=[dev|prod] \
     -v="/data/aideepin/logs:/data/logs" \
     aideepin:0.0.1
   ```
+## 贡献指南
+欢迎任何形式的贡献，包括但不限于：
+* 提交 Bug 报告
+* 提出功能建议
+* 改进文档
+* 提交代码（PR）
+
+代码提交流程：
+1. Fork 本仓库
+1. 创建特性分支 (git checkout -b feature/xxx)
+1. 提交更改 (git commit -m 'feat: xxx')
+1. 推送分支 (git push origin feature/xxx)
+1. 提交 Pull Request
 
 ## 截图
 
@@ -197,22 +211,18 @@ ps: neo4j 与 pgvector + apache age 二选一即可
 ![1691583184761](image/README/1691583184761.png)
 
 **AI画图：**
-
 ![draw_001](image/README/draw_001.png "AI绘图")
 
 **知识库：**
 ![kbindex](image/README/kbidx.png)
 
 **向量化：**
-
 ![kb03](image/README/kb03.png)
 
 **知识图谱：**
-
 ![kb_graph_01](image/README/kb_graph_01.png)
 
 **工作流：**
-
 ![workflow_01](image/README/workflow.png)
 
 ## 技术交流
@@ -222,3 +232,10 @@ ps: neo4j 与 pgvector + apache age 二选一即可
 * 业余时间维护本项目，时间有限，所以群里提问不保证即时回复，请见谅
 
 ![qq](image/README/qq.png)
+
+## 推荐项目
+[Mango Desk](https://github.com/moyangzhan/mango-desk) 
+
+Mango Desk 是一款使用自然语言搜索本地文档的桌面应用。
+
+帮助您根据记忆中的内容查找信息，而不需要记住文件名或文件夹结构。

@@ -154,6 +154,7 @@ public class AdiConstant {
         public static final String ENGINE_NAME = "engine_name";
         public static final String SEARCH_UUID = "search_uuid";
         public static final String CONVERSATION_ID = "conv_id";
+        public static final String CONVERSATION_MSG_ID = "conv_msg_id";
 
         public static final String TEXT = "text";
     }
@@ -462,6 +463,7 @@ public class AdiConstant {
          * 通义默认语音音色-龙应严(义正严辞女声)
          */
         public static final String DASHSCOPE_DEFAULT_VOICE = "longyingyan";
+        public static final String SILICONFLOW_DEFAULT_VOICE = "FunAudioLLM/CosyVoice2-0.5B:alex";
     }
 
     public static class CustomChatRequestParameterKeys {
@@ -472,6 +474,10 @@ public class AdiConstant {
          * 是否开启思考模式，默认不开启
          */
         public static final String ENABLE_THINKING = "enable_thinking";
+        /**
+         * 是否启用联网搜索功能
+         */
+        public static final String ENABLE_WEB_SEARCH = "enable_web_search";
     }
 
     public static class MemoryEvent {
